@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerenciador de Tarefas</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f5f5;
+      color: #333;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 40px;
+    }
+    .container {
+      width: 90%;
+      max-width: 600px;
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    h1 {
+      text-align: center;
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #333;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+      font-size: 15px;
+    }
+    .task {
+      background: #fafafa;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+      border: 1px solid #ddd;
+    }
+    .task-title { font-weight: bold; }
+    .task-actions { margin-top: 10px; display: flex; gap: 10px; }
+    .task-actions button { flex: 1; padding: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gerenciador de Tarefas</h1>
+
+    <input id="titulo" placeholder="Título" />
+    <textarea id="descricao" placeholder="Descrição"></textarea>
+    <select id="prioridade">
+      <option value="baixa">Baixa</option>
+      <option value="media">Média</option>
+      <option value="alta">Alta</option>
+    </select>
+    <button onclick="criarTarefa()">Criar Tarefa</button>
+
+    <h2 style="margin-top:30px;">Tarefas</h2>
+    <div id="lista"></div>
+  </div>
+
+  <script>
+    function carregarTarefas() {
+      return JSON.parse(localStorage.getItem('tarefas') || '[]');
+    }
+
+    function salvarTarefas(tarefas) {
+      localStorage.setItem('tarefas', JSON.stringify(tarefas));
+    }
+
+    async function enviarParaAPI(tarefa) {
+      try {
+        await fetch('http://localhost:3000/tarefas', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+          },
+          body: JSON.stringify(tarefa)
+        });
+      } catch (e) {
+        console.warn('API offline ou indisponível. Salvando localmente.');
+      }
+    }
+
+    function criarTarefa() {
+      const titulo = document.getElementById('titulo').value.trim();
+      const descricao = document.getElementById('descricao').value.trim();
+      const prioridade = document.getElementById('prioridade').value;
+
+      if (!titulo) return alert('Título obrigatório.');
+
+      const nova = {
+        id: Date.now(),
+        titulo,
+        descricao,
+        prioridade,
+        concluida: false
+      };
+
+      const tarefas = carregarTarefas();
+      tarefas.push(nova);
+      salvarTarefas(tarefas);
+      enviarParaAPI(nova);
+      listarTarefas();
+    }
+
+    function editarTarefa(id) {
+      const tarefas = carregarTarefas();
+      const t = tarefas.find(x => x.id === id);
+      if (!t) return;
+
+      const novoTitulo = prompt('Novo título:', t.titulo) || t.titulo;
+      const novaDesc = prompt('Nova descrição:', t.descricao) || t.descricao;
+
+      t.titulo = novoTitulo;
+      t.descricao = novaDesc;
+
+      salvarTarefas(tarefas);
+      listarTarefas();
+    }
+
+    function concluirTarefa(id) {
+      const tarefas = carregarTarefas();
+      const t = tarefas.find(x => x.id === id);
+      t.concluida = !t.concluida;
+      salvarTarefas(tarefas);
+      listarTarefas();
+    }
+
+    function deletarTarefa(id) {
+      const tarefas = carregarTarefas().filter(t => t.id !== id);
+      salvarTarefas(tarefas);
+      listarTarefas();
+    }
+
+    function listarTarefas() {
+      const lista = document.getElementById('lista');
+      lista.innerHTML = '';
+
+      carregarTarefas().forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'task';
+
+        div.innerHTML = `
+          <div class="task-title">${t.titulo} (${t.prioridade})</div>
+          <div>${t.descricao}</div>
+          <div>Status: <strong>${t.concluida ? 'Concluída' : 'Pendente'}</strong></div>
+          <div class="task-actions">
+            <button onclick="editarTarefa(${t.id})">Editar</button>
+            <button onclick="concluirTarefa(${t.id})">${t.concluida ? 'Desmarcar' : 'Concluir'}</button>
+            <button style="background:#c62828" onclick="deletarTarefa(${t.id})">Excluir</button>
+          </div>
+        `;
+
+        lista.appendChild(div);
+      });
+    }
+
+    listarTarefas();
+  </script>
+</body>
+</html>
